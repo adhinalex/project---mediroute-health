@@ -1,0 +1,1826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediRoute Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --navy: #0b1f3a;
+    --navy-2: #12305a;
+    --teal: #0fa3a3;
+    --teal-dark: #0b7f84;
+    --teal-soft: #e6f6f6;
+    --indigo: #4f46e5;
+    --bg: #ffffff;
+    --panel: #f5f8fb;
+    --text: #14243a;
+    --muted: #64748b;
+    --border: #e3e9f0;
+    --good: #12805c;
+    --warn: #b7791f;
+    --bad: #d62828;
+    --shadow: 0 4px 18px rgba(11, 31, 58, 0.08);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    display: flex;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    line-height: 1.5;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 264px;
+    flex: 0 0 264px;
+    background: linear-gradient(180deg, var(--navy) 0%, #0a1a31 100%);
+    color: #dbe6f3;
+    padding: 24px 18px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    z-index: 30;
+  }
+  .brand { display: flex; gap: 12px; align-items: center; margin-bottom: 28px; }
+  .logo {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: var(--teal); color: #fff;
+    display: grid; place-items: center;
+    font-size: 26px; font-weight: 700; flex: 0 0 44px;
+  }
+  .brand h1 { font-size: 1rem; margin: 0; color: #fff; line-height: 1.25; }
+  .brand p { margin: 2px 0 0; font-size: 0.75rem; color: #8fa6c2; }
+  .nav { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+  .nav a {
+    color: #c3d3e6; text-decoration: none; padding: 10px 14px;
+    border-radius: 10px; font-size: 0.95rem; border-left: 3px solid transparent;
+  }
+  .nav a:hover { background: rgba(255,255,255,0.07); }
+  .nav a.active { background: rgba(15,163,163,0.18); color: #fff; border-left-color: var(--teal); }
+  .side-foot { margin-top: auto; font-size: 0.78rem; color: #8fa6c2; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 14px; }
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(5,12,24,0.55); z-index: 20; }
+
+  /* Main */
+  main { flex: 1; min-width: 0; padding: 24px 28px 48px; }
+  .topbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: space-between; }
+  .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .menu-btn {
+    display: none; width: 42px; height: 42px; border-radius: 10px;
+    border: 1px solid var(--border); background: #fff; font-size: 20px; cursor: pointer; color: var(--navy);
+  }
+  .topbar h2 { margin: 0; font-size: 1.6rem; color: var(--navy); }
+  .note { margin: 2px 0 0; color: var(--muted); font-size: 0.88rem; }
+  .btn {
+    background: var(--teal); color: #fff; border: 0; border-radius: 10px;
+    padding: 10px 18px; font-weight: 600; font-size: 0.95rem; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(15,163,163,0.35);
+  }
+  .btn:hover { background: var(--teal-dark); }
+  .btn:disabled { opacity: 0.6; cursor: wait; }
+  .btn.ghost {
+    background: #fff; color: var(--teal-dark); border: 1px solid var(--teal);
+    box-shadow: none; padding: 8px 16px; font-size: 0.88rem;
+  }
+  .btn.ghost:hover { background: var(--teal-soft); }
+  .btn.ghost:disabled { cursor: not-allowed; background: #fff; }
+
+  .statusbar {
+    display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+    margin: 18px 0 8px; padding: 12px 16px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    font-size: 0.88rem; color: var(--muted);
+  }
+  .badge {
+    display: inline-block; padding: 2px 11px; border-radius: 999px;
+    font-weight: 600; font-size: 0.8rem; border: 1px solid currentColor; background: #fff;
+  }
+  .badge.loading { color: var(--warn); }
+  .badge.connected { color: var(--good); }
+  .badge.error { color: var(--bad); }
+  .warning {
+    display: none; margin: 10px 0; padding: 12px 16px; border-radius: 12px;
+    background: #fff4f4; border: 1px solid #f3b8b8; color: #9b1c1c; font-weight: 500;
+  }
+  .warning.show { display: block; }
+
+  section { margin-top: 30px; scroll-margin-top: 16px; }
+  section > h3 { margin: 0 0 14px; font-size: 1.15rem; color: var(--navy); display: flex; align-items: center; gap: 10px; }
+  section > h3::before { content: ""; width: 5px; height: 20px; background: var(--teal); border-radius: 3px; }
+  .section-note { margin: -6px 0 14px; font-size: 0.82rem; color: var(--muted); }
+
+  /* Filter bar */
+  .filters-section { margin-top: 18px; }
+  .filterbar { padding: 16px 18px; }
+  .filter-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .filter-head h4 { margin: 0; font-size: 1rem; color: var(--navy); }
+  .filter-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .field label { font-size: 0.72rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .field select, .field input {
+    width: 100%; min-width: 0; padding: 8px 10px; font: inherit; font-size: 0.9rem;
+    color: var(--text); background: #fff; border: 1px solid var(--border); border-radius: 10px;
+  }
+  .field select:focus, .field input:focus { outline: 2px solid rgba(15,163,163,0.35); border-color: var(--teal); }
+  .field.active select, .field.active input { border-color: var(--teal); background: var(--teal-soft); }
+  .filter-status { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; }
+  .filter-count { font-weight: 700; color: var(--navy); font-size: 0.95rem; }
+  .filter-msg { font-size: 0.85rem; color: var(--warn); font-weight: 600; }
+  .filter-msg.hidden { display: none; }
+  .filter-foot { margin: 6px 0 0; font-size: 0.78rem; color: var(--muted); }
+
+  .grid { display: grid; gap: 16px; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .exec { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .two { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+  .card {
+    background: #fff; border: 1px solid var(--border); border-radius: 16px;
+    padding: 18px; box-shadow: var(--shadow); min-width: 0;
+  }
+  .card h4 { margin: 0 0 12px; font-size: 0.98rem; color: var(--navy); }
+  .kpi .label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi .value { font-size: 1.7rem; font-weight: 700; color: var(--navy); margin: 4px 0 2px; overflow-wrap: anywhere; }
+  .exec .kpi .value { font-size: clamp(1.3rem, 2.1vw, 1.75rem); }
+  .kpi .sub { font-size: 0.8rem; color: var(--teal-dark); }
+  .kpi { border-top: 4px solid var(--teal); }
+  .kpi.alert { border-top-color: var(--warn); }
+  .kpi.alert .sub { color: var(--warn); }
+  .kpi.red { border-top-color: var(--bad); }
+  .kpi.red .value { color: var(--bad); }
+  .kpi.red .sub { color: var(--bad); }
+  .empty { color: var(--muted); font-size: 0.9rem; margin: 0; }
+  .friendly {
+    grid-column: 1 / -1; text-align: center; padding: 30px 20px;
+    background: var(--panel); border: 1px dashed var(--border); border-radius: 16px; color: var(--muted);
+  }
+  .friendly strong { display: block; color: var(--navy); font-size: 1.05rem; margin-bottom: 4px; }
+  .friendly.compact { padding: 16px 20px; }
+
+  /* Chart.js boxes */
+  .chartbox { position: relative; height: 340px; }
+  .chartbox canvas { max-width: 100%; }
+  .chartmsg {
+    display: none; position: absolute; inset: 0; align-items: center; justify-content: center;
+    text-align: center; padding: 20px; margin: 0; color: var(--muted); font-size: 0.92rem;
+    background: var(--panel); border: 1px dashed var(--border); border-radius: 12px;
+  }
+  .chartbox.nodata canvas { display: none; }
+  .chartbox.nodata .chartmsg { display: flex; }
+
+  /* Bars */
+  .hb { display: grid; grid-template-columns: minmax(70px, 30%) 1fr auto; gap: 10px; align-items: center; margin: 9px 0; font-size: 0.86rem; }
+  .hl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ht { background: var(--teal-soft); border-radius: 999px; height: 10px; overflow: hidden; }
+  .hf { height: 100%; background: linear-gradient(90deg, var(--teal), #26c6c6); border-radius: 999px; }
+  .hv { font-weight: 600; color: var(--navy); white-space: nowrap; }
+  .vbars { display: flex; align-items: stretch; gap: 8px; height: 250px; overflow-x: auto; padding-bottom: 4px; }
+  .vb { flex: 1; min-width: 46px; display: flex; flex-direction: column; align-items: center; }
+  .vv { font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
+  .bw { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+  .vbar { width: 100%; max-width: 40px; background: linear-gradient(180deg, #26c6c6, var(--teal-dark)); border-radius: 7px 7px 0 0; min-height: 2px; }
+  .vl { font-size: 0.74rem; color: var(--muted); margin-top: 6px; white-space: nowrap; }
+
+  /* Tables */
+  .tw { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 10px; border-bottom: 2px solid var(--border); white-space: nowrap; }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td.num, th.num { text-align: right; }
+  .chip { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 600; }
+  .chip.good { background: #e3f6ee; color: var(--good); }
+  .chip.warn { background: #fdf3df; color: var(--warn); }
+  .chip.bad { background: #fde7e7; color: var(--bad); }
+
+  /* Order Management + Inventory table */
+  .ord-toolbar { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; margin-bottom: 12px; }
+  .ord-search { flex: 1 1 260px; max-width: 420px; min-width: 0; }
+  .ord-search input {
+    width: 100%; padding: 9px 12px; font: inherit; font-size: 0.92rem; color: var(--text);
+    background: #fff; border: 1px solid var(--border); border-radius: 10px;
+  }
+  .ord-search input:focus { outline: 2px solid rgba(15,163,163,0.35); border-color: var(--teal); }
+  .ord-count { font-weight: 700; color: var(--navy); font-size: 0.92rem; }
+  .ord-actions { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .dl-msg { font-size: 0.8rem; color: var(--bad); font-weight: 600; }
+  .dl-msg:empty { display: none; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 12px; font-size: 0.8rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.12); display: inline-block; }
+  .sw.late { background: #ffe9b8; }
+  .sw.overdue { background: #ffd6d6; }
+  .sw.cancel { background: #eceff3; }
+  .otw { overflow: auto; max-height: 560px; border: 1px solid var(--border); border-radius: 12px; }
+  .otable { min-width: 1180px; }
+  .otable.itable { min-width: 980px; }
+  .otable th { position: sticky; top: 0; z-index: 2; background: var(--panel); padding: 0; }
+  .otable th button {
+    all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: 100%;
+    padding: 10px; cursor: pointer; font-size: 0.76rem; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap;
+  }
+  .otable th.num button { justify-content: flex-end; }
+  .otable th button:hover { color: var(--navy); background: var(--teal-soft); }
+  .otable th button:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+  .otable th.sorted button { color: var(--teal-dark); }
+  .arrow { font-size: 0.7rem; opacity: 0.45; }
+  .otable th.sorted .arrow { opacity: 1; }
+  .otable tbody tr:hover td { filter: brightness(0.97); }
+  .otable tr.row-late { background: #ffe9b8; }
+  .otable tr.row-overdue { background: #ffd6d6; }
+  .otable tr.row-low { background: #ffd6d6; }
+  .otable tr.row-cancel { background: #eceff3; }
+  .otable tr.row-cancel td, .otable tr.row-cancel td * { color: #8a94a3; text-decoration: line-through; }
+  .otable tr.row-cancel .chip { background: #dfe3e9; }
+  .tbl-note { margin: 8px 0 0; font-size: 0.8rem; color: var(--muted); }
+
+  /* Inventory alert list */
+  .alert-list { display: flex; flex-direction: column; gap: 8px; }
+  .alert-item {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px;
+    padding: 10px 14px; border: 1px solid #f3b8b8; border-left: 5px solid var(--bad);
+    background: #fff6f6; border-radius: 12px;
+  }
+  .alert-item .ai-rank { font-weight: 700; color: var(--bad); margin-right: 8px; }
+  .alert-item .ai-name { font-weight: 600; color: var(--navy); }
+  .alert-item .ai-sub { display: block; font-size: 0.78rem; color: var(--muted); }
+  .alert-item .ai-nums { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.82rem; }
+  .alert-item .ai-short { color: var(--bad); font-weight: 600; }
+  .alert-ok {
+    padding: 14px 16px; border-radius: 12px; background: #e3f6ee; border: 1px solid #b6e3cf; color: var(--good); font-weight: 600;
+  }
+
+  /* Management insights */
+  .insights { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .insight { border-left: 5px solid var(--teal); }
+  .insight .ih { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .insight .in {
+    width: 26px; height: 26px; border-radius: 50%; background: var(--teal-soft); color: var(--teal-dark);
+    display: grid; place-items: center; font-weight: 700; font-size: 0.82rem; flex: 0 0 26px;
+  }
+  .insight h4 { margin: 0; font-size: 1rem; }
+  .insight p { margin: 0; font-size: 0.92rem; color: var(--text); }
+  .insight.muted { border-left-color: var(--border); background: var(--panel); }
+  .insight.muted .in { background: #e9edf2; color: var(--muted); }
+  .insight.muted p { color: var(--muted); }
+
+  /* Settings panel */
+  .settings-panel { display:none; margin:16px 0; padding:18px; border:1px solid var(--border); border-radius:16px; background:var(--panel); box-shadow:var(--shadow); }
+  .settings-panel.open { display:block; }
+  .settings-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+  .settings-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; }
+  .settings-source { background:#fff; border:1px solid var(--border); border-radius:12px; padding:14px; min-width:0; }
+  .settings-source h4 { margin:0 0 10px; }
+  .settings-source input[type=url] { width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:9px; font:inherit; font-size:.85rem; }
+  .settings-source input[type=file] { width:100%; margin:10px 0; font:inherit; font-size:.82rem; }
+  .settings-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .settings-msg { min-height:1.2em; margin:8px 0 0; font-size:.82rem; color:var(--muted); }
+
+  /* Source cards */
+  .meta { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 0.88rem; margin: 8px 0; }
+  .meta span:nth-child(odd) { color: var(--muted); }
+  .cols { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .col-chip { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 1px 8px; font-size: 0.78rem; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .err { color: var(--bad); font-weight: 600; margin-top: 10px; word-break: break-word; white-space: pre-wrap; }
+  .stale { color: var(--warn); font-size: 0.85rem; margin-top: 6px; }
+
+  /* Phone */
+  @media (max-width: 860px) {
+    .sidebar { position: fixed; left: 0; top: 0; bottom: 0; transform: translateX(-100%); transition: transform 0.25s ease; }
+    .sidebar.open { transform: none; }
+    .overlay.show { display: block; }
+    .menu-btn { display: inline-grid; place-items: center; }
+    main { padding: 16px 14px 40px; }
+    .topbar h2 { font-size: 1.3rem; }
+    .two { grid-template-columns: 1fr; }
+    .insights { grid-template-columns: 1fr; }
+    .exec { grid-template-columns: 1fr 1fr; }
+    .kpi .value { font-size: 1.4rem; }
+    .chartbox { height: 300px; }
+    .ord-search { max-width: none; flex-basis: 100%; }
+    .ord-actions { margin-left: 0; align-items: flex-start; }
+  }
+  @media (max-width: 480px) {
+    .exec { grid-template-columns: 1fr; }
+    .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar">
+  <div class="brand">
+    <div class="logo">+</div>
+    <div>
+      <h1>MediRoute Health Supplies Pvt. Ltd.</h1>
+      <p>Pan-India B2B healthcare supplies</p>
+    </div>
+  </div>
+  <nav class="nav" id="nav">
+    <a href="#filters">Filters</a>
+    <a href="#overview" class="active">Executive Overview</a>
+    <a href="#mgmt-insights">Management Insights</a>
+    <a href="#analytics">Sales Analytics</a>
+    <a href="#sales">Sales Insights</a>
+    <a href="#management">Order Management</a>
+    <a href="#invmon">Inventory Monitoring</a>
+    <a href="#inventory">Inventory</a>
+    <a href="#orders">Latest Orders</a>
+    <a href="#sources">Data Sources</a>
+  </nav>
+  <div class="side-foot">
+    Demonstration dashboard using fictional data.<br>
+    Auto-refresh every 60 seconds.
+  </div>
+</aside>
+<div class="overlay" id="overlay"></div>
+
+<main>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menuBtn" aria-label="Open menu">&#9776;</button>
+      <div>
+        <h2>MediRoute Health Supplies Pvt. Ltd.</h2>
+        <p class="note">Demonstration dashboard using fictional data.</p>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="settingsBtn" type="button" aria-expanded="false">Settings</button><button class="btn" id="refreshBtn">Refresh Data</button></div>
+  </div>
+
+  <div class="settings-panel" id="settingsPanel" aria-hidden="true">
+    <div class="settings-head"><div><h3 style="margin:0;color:var(--navy)">Data Source Settings</h3><p class="note">Replace a published Google Sheets CSV link or upload a CSV backup for each source.</p></div><button class="btn ghost" id="closeSettingsBtn" type="button">Close</button></div>
+    <div class="settings-grid">
+      <div class="settings-source"><h4>Sales CSV</h4><input type="url" id="salesUrl" aria-label="Sales CSV link" placeholder="Paste published Sales CSV link"><div class="settings-actions"><button class="btn ghost" id="salesSave" type="button">Save</button><button class="btn" id="salesTest" type="button">Test</button></div><input type="file" id="salesUpload" accept=".csv,text/csv" aria-label="Upload Sales CSV backup"><p class="settings-msg" id="salesSettingsMsg" aria-live="polite"></p></div>
+      <div class="settings-source"><h4>Inventory CSV</h4><input type="url" id="inventoryUrl" aria-label="Inventory CSV link" placeholder="Paste published Inventory CSV link"><div class="settings-actions"><button class="btn ghost" id="inventorySave" type="button">Save</button><button class="btn" id="inventoryTest" type="button">Test</button></div><input type="file" id="inventoryUpload" accept=".csv,text/csv" aria-label="Upload Inventory CSV backup"><p class="settings-msg" id="inventorySettingsMsg" aria-live="polite"></p></div>
+    </div>
+  </div>
+  <div class="statusbar">
+    <span>Sales: <span class="badge loading" id="b-sales">Loading</span></span>
+    <span>Inventory: <span class="badge loading" id="b-inventory">Loading</span></span>
+    <span>Sales last success: <strong id="salesLastOk">Not yet</strong></span><span>Inventory last success: <strong id="inventoryLastOk">Not yet</strong></span><span>Both refreshed: <strong id="lastFull">Not yet</strong></span>
+  </div>
+  <div class="warning" id="warning"></div>
+
+  <section id="filters" class="filters-section">
+    <div class="card filterbar">
+      <div class="filter-head">
+        <h4>Filters</h4>
+        <button class="btn ghost" id="resetBtn" type="button">Reset Filters</button>
+      </div>
+      <div class="filter-grid" id="filterGrid"></div>
+      <div class="filter-status">
+        <span class="filter-count" id="filterCount">Loading orders&hellip;</span>
+        <span class="filter-msg hidden" id="filterMsg"></span>
+      </div>
+      <p class="filter-foot">All filters apply to the sales figures, charts, Order Management and Management Insights. Only Product and Category also apply to Inventory Monitoring. The Inventory overview always shows all stock.</p>
+    </div>
+  </section>
+
+  <section id="overview">
+    <h3>Executive Overview</h3>
+    <p class="section-note" id="execNote"></p>
+    <div class="grid exec" id="kpis"></div>
+  </section>
+
+  <section id="mgmt-insights">
+    <h3>Management Insights</h3>
+    <p class="section-note" id="insNote"></p>
+    <div class="grid insights" id="insights"></div>
+  </section>
+
+  <section id="analytics">
+    <h3>Sales Analytics</h3>
+    <p class="section-note">Revenue = Quantity &times; Unit Price. Gross Profit = Revenue &minus; Cost. Cancelled orders are excluded.</p>
+    <div class="grid two">
+      <div class="card" style="grid-column: 1 / -1;">
+        <h4>Monthly revenue and gross profit</h4>
+        <div class="chartbox" id="box-month"><canvas id="c-month"></canvas><p class="chartmsg" id="m-month"></p></div>
+      </div>
+      <div class="card">
+        <h4>Revenue by region</h4>
+        <div class="chartbox" id="box-region"><canvas id="c-region"></canvas><p class="chartmsg" id="m-region"></p></div>
+      </div>
+      <div class="card">
+        <h4>Revenue by category</h4>
+        <div class="chartbox" id="box-category"><canvas id="c-category"></canvas><p class="chartmsg" id="m-category"></p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="sales">
+    <h3>Sales Insights</h3>
+    <div class="grid two">
+      <div class="card" style="grid-column: 1 / -1;"><h4>Monthly net revenue (last 12 months)</h4><div id="trend"></div></div>
+      <div class="card"><h4>Revenue by region</h4><div id="region"></div></div>
+      <div class="card"><h4>Revenue by category</h4><div id="category"></div></div>
+      <div class="card"><h4>Top 8 products by revenue</h4><div id="products"></div></div>
+      <div class="card"><h4>Top 8 sales representatives</h4><div id="reps"></div></div>
+      <div class="card"><h4>Top 8 states by revenue</h4><div id="states"></div></div>
+      <div class="card"><h4>Customer types by revenue</h4><div id="ctypes"></div></div>
+      <div class="card"><h4>Orders by status</h4><div id="ostatus"></div></div>
+      <div class="card"><h4>Orders by payment status</h4><div id="pstatus"></div></div>
+    </div>
+  </section>
+
+  <section id="management">
+    <h3>Order Management</h3>
+    <p class="section-note">One row per line in the Sales file, for the orders that match the filters above. Click a column heading to sort. The search box looks across every column.</p>
+    <div class="card">
+      <div class="ord-toolbar">
+        <div class="ord-search">
+          <input type="search" id="ordSearch" placeholder="Search orders (ID, customer, city, product, status&hellip;)" aria-label="Search orders" autocomplete="off">
+        </div>
+        <span class="ord-count" id="ordCount" aria-live="polite">Loading orders&hellip;</span>
+        <div class="ord-actions">
+          <button class="btn ghost" id="dlBtn" type="button" disabled>Download filtered sales (CSV)</button>
+          <span class="dl-msg" id="dlMsg"></span>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="sw late"></i> Delivered late</span>
+        <span><i class="sw overdue"></i> Not delivered, expected date has passed</span>
+        <span><i class="sw cancel"></i> Cancelled</span>
+      </div>
+      <div id="ordTable"></div>
+    </div>
+  </section>
+
+  <section id="invmon">
+    <h3>Inventory Monitoring</h3>
+    <p class="section-note" id="invmNote"></p>
+    <div class="grid kpis" id="invmKpis" style="margin-bottom:16px;"></div>
+    <div class="card" style="margin-bottom:16px;">
+      <h4>Low stock alerts (most urgent first)</h4>
+      <div id="invmAlerts"></div>
+    </div>
+    <div class="card">
+      <h4>All inventory</h4>
+      <div class="ord-toolbar">
+        <div class="ord-search">
+          <input type="search" id="invSearch" placeholder="Search inventory (product, category, supplier, city&hellip;)" aria-label="Search inventory" autocomplete="off">
+        </div>
+        <span class="ord-count" id="invmCount" aria-live="polite">Loading inventory&hellip;</span>
+      </div>
+      <div class="legend">
+        <span><i class="sw overdue"></i> Low stock (Stock On Hand below Reorder Level)</span>
+      </div>
+      <div id="invTable"></div>
+    </div>
+  </section>
+
+  <section id="inventory">
+    <h3>Inventory</h3>
+    <div class="grid kpis" id="invkpis" style="margin-bottom:16px;"></div>
+    <div class="grid two">
+      <div class="card" style="grid-column: 1 / -1;"><h4>Stock value by warehouse city</h4><div id="warehouse"></div></div>
+    </div>
+  </section>
+
+  <section id="orders">
+    <h3>Latest Orders</h3>
+    <div class="card"><div id="latest"></div></div>
+  </section>
+
+  <section id="sources">
+    <h3>Data Sources</h3>
+    <div class="grid two" id="srcCards"></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var BASE = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQs2fXdHgcxA-PISpZF5UTT-Z4jSZAD6iWlCOvrdiTxyPm6rPTU9-tAQZghWslUuGPr65VEielhpnAw/pub?";
+  var SOURCES = {
+    sales: {
+      label: "Sales",
+      url: BASE + "gid=455785662&single=true&output=csv",
+      cols: ["Order_ID","Order_Date","Customer_Name","Customer_Type","State","City","Region","Sales_Representative","Product_Name","Category","Quantity","Unit_Price","Unit_Cost","Payment_Status","Order_Status","Expected_Delivery_Date","Actual_Delivery_Date"]
+    },
+    inventory: {
+      label: "Inventory",
+      url: BASE + "gid=248797995&single=true&output=csv",
+      cols: ["Product_ID","Product_Name","Category","Supplier_Name","Stock_On_Hand","Reorder_Level","Unit_Cost","Warehouse_City"]
+    }
+  };
+  var KEYS = ["sales", "inventory"];
+  var state = {
+    sales:     { status: "Loading", data: null, header: [], count: 0, error: null, lastOk: null },
+    inventory: { status: "Loading", data: null, header: [], count: 0, error: null, lastOk: null },
+    lastFull: null
+  };
+  var busy = false;
+  /* Restore user-saved links and the last successfully loaded data between visits. */
+  try {
+    KEYS.forEach(function (k) {
+      var savedUrl = localStorage.getItem("mediroute_url_" + k);
+      if (savedUrl) SOURCES[k].url = savedUrl;
+      var cached = localStorage.getItem("mediroute_cache_" + k);
+      if (cached) {
+        var c = JSON.parse(cached);
+        if (c && Array.isArray(c.data) && Array.isArray(c.header)) {
+          state[k].data = c.data; state[k].header = c.header; state[k].count = c.count || c.data.length;
+          state[k].lastOk = c.lastOk ? new Date(c.lastOk) : null;
+          state[k].status = "Loading";
+        }
+      }
+    });
+  } catch (e) { /* storage may be disabled; live fetching still works */ }
+
+  /* ---------- filter definitions and the user's current choices ---------- */
+  var FILTERS = [
+    { key: "from",     label: "From date",      type: "date" },
+    { key: "to",       label: "To date",        type: "date" },
+    { key: "region",   label: "Region",         type: "select", field: "Region" },
+    { key: "state",    label: "State",          type: "select", field: "State" },
+    { key: "city",     label: "City",           type: "select", field: "City" },
+    { key: "product",  label: "Product",        type: "select", field: "Product_Name", inv: true },
+    { key: "category", label: "Category",       type: "select", field: "Category", inv: true },
+    { key: "payment",  label: "Payment Status", type: "select", field: "Payment_Status" },
+    { key: "status",   label: "Order Status",   type: "select", field: "Order_Status" }
+  ];
+  var filters = {};
+  FILTERS.forEach(function (f) { filters[f.key] = ""; });
+
+  /* Order Management and Inventory table state (kept across data refreshes) */
+  var ordSearch = "";
+  var ordSort = { key: "od", dir: "desc" };
+  var invSearch = "";
+  var invSort = { key: "sev", dir: "asc" };
+  var lastFr = [];      /* sales rows matching the filters, from the latest render */
+  var lastShown = [];   /* order rows currently shown in the table (after search and sort) */
+
+  /* ---------- helpers ---------- */
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function num(v) {
+    var n = parseFloat(String(v == null ? "" : v).replace(/[^0-9.\-]/g, ""));
+    return isNaN(n) ? 0 : n;
+  }
+  /* like num(), but returns null when the cell is blank or not a number */
+  function numN(v) {
+    var s = String(v == null ? "" : v).replace(/[^0-9.\-]/g, "");
+    if (s === "" || s === "-" || s === ".") return null;
+    var n = parseFloat(s);
+    return isNaN(n) ? null : n;
+  }
+  /* Indian number system: last three digits, then groups of two (e.g. 1,23,456) */
+  function indian(n) {
+    var neg = n < 0;
+    var s = String(Math.round(Math.abs(n)));
+    var last = s.slice(-3), rest = s.slice(0, -3);
+    if (rest) rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ",");
+    return (neg ? "-" : "") + (rest ? rest + "," + last : last);
+  }
+  function inr(n) {
+    var t = indian(n);
+    return t.charAt(0) === "-" ? "-\u20B9" + t.slice(1) : "\u20B9" + t;
+  }
+  /* rupees with paise, Indian grouping (used for unit costs) */
+  function inr2(n) {
+    var p = Math.abs(n).toFixed(2).split(".");
+    return (n < 0 ? "-" : "") + "\u20B9" + indian(+p[0]) + "." + p[1];
+  }
+  function fmtNum(n) {
+    if (n === null) return "-";
+    return Math.floor(n) === n ? indian(n) : String(n);
+  }
+  var money = inr, moneyFull = inr, count = indian;
+  /* compact form, used only for narrow labels and chart axis ticks */
+  function moneyShort(n) {
+    var a = Math.abs(n);
+    if (a >= 1e7) return "\u20B9" + (n / 1e7).toFixed(2) + " Cr";
+    if (a >= 1e5) return "\u20B9" + (n / 1e5).toFixed(2) + " L";
+    return inr(n);
+  }
+  function stamp(d) {
+    return d ? d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "Not yet";
+  }
+  function parseDate(s) {
+    s = String(s || "").trim();
+    if (!s) return null;
+    var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+    m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+    if (m) {
+      var a = +m[1], b = +m[2], y = +m[3], day, mon;
+      if (y < 100) y += 2000;
+      if (a > 12) { day = a; mon = b; }
+      else if (b > 12) { mon = a; day = b; }
+      else { day = a; mon = b; }
+      return new Date(y, mon - 1, day);
+    }
+    var t = Date.parse(s);
+    return isNaN(t) ? null : new Date(t);
+  }
+  function add(o, k, v) { k = k || "Unknown"; o[k] = (o[k] || 0) + v; }
+  function items(o) { return Object.keys(o).map(function (k) { return { label: k, value: o[k] }; }); }
+  function chipClass(s) {
+    if (/deliver|paid|complete/i.test(s) && !/unpaid|partial/i.test(s)) return "good";
+    if (/cancel|overdue|fail|return|unpaid|out of stock/i.test(s)) return "bad";
+    return "warn";
+  }
+  function clean(s) { return String(s || "").replace(/[\s_\-]+/g, " ").trim().toLowerCase(); }
+  function isCancelled(s) { return clean(s) === "cancelled" || clean(s) === "canceled"; }
+  function isPending(s) { var c = clean(s); return c === "pending" || c === "partially paid"; }
+  function isDelivered(s) { return clean(s) === "delivered"; }
+  function plural(n, one, many) { return count(n) + " " + (n === 1 ? one : many); }
+  function oid(r) { return r.Order_ID || ("row" + r._row); }
+  function orderCountOf(rows) {
+    var o = {};
+    rows.forEach(function (r) { o[oid(r)] = 1; });
+    return Object.keys(o).length;
+  }
+  function pct1(n) { return n.toFixed(1) + "%"; }
+
+  /* ---------- CSV parsing (handles quoted commas, quotes, newlines) ---------- */
+  function parseCSV(text) {
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    var rows = [], row = [], field = "", q = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { field += '"'; i++; } else { q = false; }
+        } else { field += c; }
+      } else if (c === '"') { q = true; }
+      else if (c === ",") { row.push(field); field = ""; }
+      else if (c === "\n" || c === "\r") {
+        if (c === "\r" && text[i + 1] === "\n") i++;
+        row.push(field); field = ""; rows.push(row); row = [];
+      } else { field += c; }
+    }
+    if (field !== "" || row.length) { row.push(field); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (x) { return x.trim() !== ""; }); });
+  }
+
+  function toObjects(rows, required) {
+    if (!rows.length) throw new Error("The CSV response was empty (no header row found).");
+    var header = rows[0].map(function (h) { return h.trim(); });
+    var idx = {};
+    header.forEach(function (h, i) { idx[h.toLowerCase()] = i; });
+    var missing = required.filter(function (c) { return !(c.toLowerCase() in idx); });
+    if (missing.length) throw new Error("Missing expected column(s): " + missing.join(", "));
+    var data = rows.slice(1).map(function (r, n) {
+      var o = { _row: n };
+      required.forEach(function (c) {
+        var v = r[idx[c.toLowerCase()]];
+        o[c] = v == null ? "" : v.trim();
+      });
+      return o;
+    });
+    return { data: data, header: header, count: rows.length - 1 };
+  }
+
+  /* ---------- fetching ---------- */
+  function fetchText(url) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 20000);
+    return fetch(url, { cache: "no-store", signal: ctrl.signal })
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status + " " + r.statusText);
+        return r.text();
+      })
+      .then(function (t) {
+        clearTimeout(timer);
+        if (/^\s*</.test(t)) throw new Error("Received an HTML page instead of CSV (the sheet may not be published to the web).");
+        return t;
+      }, function (e) {
+        clearTimeout(timer);
+        if (e && e.name === "AbortError") throw new Error("Request timed out after 20 seconds");
+        throw e;
+      });
+  }
+
+  function loadOne(key) {
+    var src = SOURCES[key], s = state[key];
+    s.status = "Loading";
+    return fetchText(src.url)
+      .then(function (text) {
+        var res = toObjects(parseCSV(text), src.cols);
+        s.data = res.data; s.header = res.header; s.count = res.count;
+        s.status = "Connected"; s.error = null; s.lastOk = new Date();
+        try { localStorage.setItem("mediroute_cache_" + key, JSON.stringify({data:s.data,header:s.header,count:s.count,lastOk:s.lastOk.toISOString()})); } catch (e) {}
+        return true;
+      })
+      .catch(function (e) {
+        s.status = "Error";
+        s.error = explainFetchError(e);
+        return false;
+      });
+  }
+
+  function refresh() {
+    if (busy) return;
+    busy = true;
+    $("refreshBtn").disabled = true;
+    $("refreshBtn").textContent = "Refreshing\u2026";
+    KEYS.forEach(function (k) { state[k].status = "Loading"; });
+    renderStatus();
+    Promise.all(KEYS.map(loadOne)).then(function (results) {
+      if (results.every(Boolean)) state.lastFull = new Date();
+      busy = false;
+      $("refreshBtn").disabled = false;
+      $("refreshBtn").textContent = "Refresh Data";
+      renderAll();   /* filters, search text and sort orders are kept untouched */
+    });
+  }
+
+  /* ---------- filtering ---------- */
+  function toLocalDate(v) {
+    var m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+  }
+  function orderDay(r) {
+    if (r._od === undefined) {
+      var d = parseDate(r.Order_Date);
+      r._od = d ? new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() : null;
+    }
+    return r._od;
+  }
+  function activeFilterCount() {
+    return FILTERS.filter(function (f) { return filters[f.key] !== ""; }).length;
+  }
+  function filteredRows() {
+    var rows = state.sales.data;
+    if (!rows) return [];
+    var from = toLocalDate(filters.from), to = toLocalDate(filters.to);
+    var fromT = from ? from.getTime() : null, toT = to ? to.getTime() : null;
+    var selects = FILTERS.filter(function (f) { return f.type === "select" && filters[f.key] !== ""; });
+    return rows.filter(function (r) {
+      for (var i = 0; i < selects.length; i++) {
+        if (r[selects[i].field] !== filters[selects[i].key]) return false;
+      }
+      if (fromT !== null || toT !== null) {
+        var d = orderDay(r);
+        if (d === null) return false;
+        if (fromT !== null && d < fromT) return false;
+        if (toT !== null && d > toT) return false;
+      }
+      return true;
+    });
+  }
+  /* inventory is filtered by Product and Category only */
+  function filteredInventory() {
+    var rows = state.inventory.data;
+    if (!rows) return [];
+    return rows.filter(function (r) {
+      if (filters.product !== "" && r.Product_Name !== filters.product) return false;
+      if (filters.category !== "" && r.Category !== filters.category) return false;
+      return true;
+    });
+  }
+
+  /* build the filter controls once */
+  function buildFilterControls() {
+    var grid = $("filterGrid"), h = "";
+    FILTERS.forEach(function (f) {
+      h += '<div class="field" id="fw-' + f.key + '"><label for="f-' + f.key + '">' + esc(f.label) + "</label>";
+      if (f.type === "date") h += '<input type="date" id="f-' + f.key + '">';
+      else h += '<select id="f-' + f.key + '"><option value="">All</option></select>';
+      h += "</div>";
+    });
+    grid.innerHTML = h;
+    FILTERS.forEach(function (f) {
+      var el = $("f-" + f.key);
+      var handler = function () { filters[f.key] = el.value || ""; renderAll(); };
+      el.addEventListener("change", handler);
+      if (f.type === "date") el.addEventListener("input", handler);
+    });
+    $("resetBtn").addEventListener("click", function () {
+      FILTERS.forEach(function (f) {
+        filters[f.key] = "";
+        $("f-" + f.key).value = "";
+      });
+      renderAll();
+    });
+  }
+
+  /* fill the dropdowns from the data (Product and Category use both Sales and Inventory);
+     only rebuild a list when its values change, so a background refresh never closes an open dropdown */
+  var optSig = {};
+  function buildFilterOptions() {
+    var sales = state.sales.data, inv = state.inventory.data;
+    if (!sales && !inv) return;
+    FILTERS.forEach(function (f) {
+      if (f.type !== "select") return;
+      if (!sales && !f.inv) return;
+      var seen = {}, vals = [];
+      function collect(rows) {
+        rows.forEach(function (r) {
+          var v = r[f.field];
+          if (v && !seen[v]) { seen[v] = 1; vals.push(v); }
+        });
+      }
+      if (sales) collect(sales);
+      if (inv && f.inv) collect(inv);
+      vals.sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }); });
+      var cur = filters[f.key];
+      var missing = cur && !seen[cur] ? cur : "";
+      var sig = vals.join("\u0001") + "\u0002" + missing;
+      var sel = $("f-" + f.key);
+      if (optSig[f.key] === sig) return;
+      optSig[f.key] = sig;
+      var h = '<option value="">All</option>' + vals.map(function (v) {
+        return '<option value="' + esc(v) + '">' + esc(v) + "</option>";
+      }).join("");
+      if (missing) h += '<option value="' + esc(missing) + '">' + esc(missing) + " (not in current data)</option>";
+      sel.innerHTML = h;
+      sel.value = cur;
+    });
+  }
+  function updateFilterStyles() {
+    FILTERS.forEach(function (f) {
+      var w = $("fw-" + f.key);
+      if (w) w.classList.toggle("active", filters[f.key] !== "");
+    });
+  }
+
+  function renderFilterStatus(fr) {
+    var s = state.sales, cnt = $("filterCount"), msg = $("filterMsg");
+    updateFilterStyles();
+    var text = "", hint = "";
+    if (!s.data) {
+      cnt.textContent = s.status === "Loading" ? "Loading orders\u2026" : "No order data available.";
+    } else {
+      var total = orderCountOf(s.data), shown = orderCountOf(fr);
+      cnt.textContent = "Showing " + count(shown) + " of " + count(total) + " orders";
+      if (!total) text = "The Sales file has no orders yet.";
+      else if (!shown) text = "No orders match these filters. Try widening the dates, choosing All in a dropdown, or pressing Reset Filters.";
+    }
+    var f = toLocalDate(filters.from), t = toLocalDate(filters.to);
+    if (f && t && f.getTime() > t.getTime()) hint = " The From date is after the To date.";
+    msg.textContent = (text + hint).trim();
+    msg.className = "filter-msg" + (msg.textContent ? "" : " hidden");
+  }
+
+  /* ---------- Executive Overview metrics (cancelled orders excluded everywhere) ---------- */
+  function execMetrics(rows) {
+    var m = { revenue: 0, cost: 0, orders: {}, cancelled: {}, pendingValue: 0, pendingOrders: {}, delivered: {}, delayed: {} };
+    rows.forEach(function (r) {
+      var id = oid(r);
+      if (isCancelled(r.Order_Status)) { m.cancelled[id] = 1; return; }
+      var qty = num(r.Quantity);
+      var amount = qty * num(r.Unit_Price);
+      var cost = qty * num(r.Unit_Cost);
+      m.revenue += amount;
+      m.cost += cost;
+      m.orders[id] = 1;
+      if (isPending(r.Payment_Status)) {
+        m.pendingValue += amount;
+        m.pendingOrders[id] = 1;
+      }
+      if (isDelivered(r.Order_Status)) {
+        m.delivered[id] = 1;
+        var ex = parseDate(r.Expected_Delivery_Date), ac = parseDate(r.Actual_Delivery_Date);
+        if (ex && ac && ac.getTime() > ex.getTime()) m.delayed[id] = 1;
+      }
+    });
+    m.grossProfit = m.revenue - m.cost;
+    m.margin = m.revenue > 0 ? (m.grossProfit / m.revenue) * 100 : null;
+    m.orderCount = Object.keys(m.orders).length;
+    m.cancelledCount = Object.keys(m.cancelled).filter(function (id) { return !m.orders[id]; }).length;
+    m.pendingCount = Object.keys(m.pendingOrders).length;
+    m.deliveredCount = Object.keys(m.delivered).length;
+    m.delayedCount = Object.keys(m.delayed).length;
+    return m;
+  }
+
+  /* ---------- Sales Analytics data (cancelled orders excluded) ---------- */
+  function analyticsData(rows) {
+    var a = { monthRev: {}, monthCost: {}, region: {}, cat: {}, active: 0 };
+    rows.forEach(function (r) {
+      if (isCancelled(r.Order_Status)) return;
+      var qty = num(r.Quantity);
+      var rev = qty * num(r.Unit_Price);
+      var cost = qty * num(r.Unit_Cost);
+      a.active++;
+      add(a.region, r.Region, rev);
+      add(a.cat, r.Category, rev);
+      var od = parseDate(r.Order_Date);
+      if (od) {
+        var key = od.getFullYear() + "-" + ("0" + (od.getMonth() + 1)).slice(-2);
+        add(a.monthRev, key, rev);
+        add(a.monthCost, key, cost);
+      }
+    });
+    return a;
+  }
+
+  /* ---------- analysis for the simple bar sections ---------- */
+  function analyseSales(rows) {
+    var a = { month: {}, region: {}, cat: {}, prod: {}, rep: {}, st: {}, ctype: {}, ostatus: {}, pstatus: {}, ids: {}, latest: [] };
+    rows.forEach(function (r) {
+      var id = oid(r);
+      var qty = num(r.Quantity), amt = qty * num(r.Unit_Price);
+      var os = r.Order_Status || "Unknown", ps = r.Payment_Status || "Unknown";
+      var od = parseDate(r.Order_Date);
+      if (!a.ids[id]) { a.ids[id] = 1; add(a.ostatus, os, 1); add(a.pstatus, ps, 1); }
+      a.latest.push({ id: r.Order_ID, date: od, cust: r.Customer_Name, prod: r.Product_Name, amt: amt, os: os, ps: ps });
+      if (isCancelled(os)) return;
+      add(a.region, r.Region, amt); add(a.cat, r.Category, amt); add(a.prod, r.Product_Name, amt);
+      add(a.rep, r.Sales_Representative, amt); add(a.st, r.State, amt); add(a.ctype, r.Customer_Type, amt);
+      if (od) add(a.month, od.getFullYear() + "-" + ("0" + (od.getMonth() + 1)).slice(-2), amt);
+    });
+    a.latest.sort(function (x, y) { return (y.date ? y.date.getTime() : 0) - (x.date ? x.date.getTime() : 0); });
+    return a;
+  }
+
+  /* ---------- inventory models (low stock = Stock_On_Hand below Reorder_Level) ---------- */
+  function invModel(r) {
+    if (r._im) return r._im;
+    var st = numN(r.Stock_On_Hand), ro = numN(r.Reorder_Level), uc = numN(r.Unit_Cost);
+    var known = st !== null && ro !== null;
+    var low = known && st < ro;
+    var out = low && st <= 0;
+    var m = {
+      r: r, pid: r.Product_ID, name: r.Product_Name, cat: r.Category, sup: r.Supplier_Name, wh: r.Warehouse_City,
+      stock: st, reorder: ro, cost: uc, known: known, low: low, out: out,
+      gap: low ? ro - st : 0,
+      ratio: low ? (ro > 0 ? st / ro : 0) : null,
+      sev: !known ? null : (out ? 0 : (low ? 1 : 2)),
+      status: out ? "Out of stock" : (low ? "Low stock" : (known ? "OK" : "No data"))
+    };
+    m.stockTxt = fmtNum(st); m.reorderTxt = fmtNum(ro); m.costTxt = uc === null ? "-" : inr2(uc);
+    m.search = [m.pid, m.name, m.cat, m.sup, m.stockTxt, m.reorderTxt, m.costTxt, m.wh, m.status].join(" ").toLowerCase();
+    r._im = m;
+    return m;
+  }
+  function urgency(a, b) {
+    return (a.ratio - b.ratio) || (b.gap - a.gap) || (a.r._row - b.r._row);
+  }
+  function invStats(rows) {
+    var ms = rows.map(invModel);
+    var low = ms.filter(function (m) { return m.low; }).sort(urgency);
+    var known = ms.filter(function (m) { return m.known; }).length;
+    return { ms: ms, low: low, known: known, unknown: ms.length - known, out: low.filter(function (m) { return m.out; }).length };
+  }
+  /* overview of all stock (never filtered) */
+  function analyseInv(rows) {
+    var a = { units: 0, value: 0, low: 0, out: 0, wh: {} };
+    rows.forEach(function (r) {
+      var m = invModel(r);
+      var v = (m.stock !== null && m.cost !== null) ? m.stock * m.cost : 0;
+      if (m.stock !== null) a.units += m.stock;
+      a.value += v;
+      add(a.wh, r.Warehouse_City, v);
+      if (m.low) a.low++;
+      if (m.out) a.out++;
+    });
+    return a;
+  }
+
+  /* ---------- Chart.js charts ---------- */
+  var TEAL = "#0fa3a3", INDIGO = "#4f46e5";
+  var PALETTE = ["#0fa3a3", "#4f46e5", "#26c6c6", "#818cf8", "#0b7f84", "#3730a3", "#7de3e3", "#a5b4fc", "#14b8a6", "#6366f1"];
+  var MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var charts = {};
+  var animateNext = true;
+
+  function destroyChart(key) {
+    if (charts[key]) { try { charts[key].destroy(); } catch (e) {} charts[key] = null; }
+  }
+  function showChartMsg(key, text) {
+    destroyChart(key);
+    $("box-" + key).classList.add("nodata");
+    $("m-" + key).textContent = text;
+  }
+  function drawChart(key, config) {
+    destroyChart(key);
+    $("box-" + key).classList.remove("nodata");
+    try {
+      charts[key] = new Chart($("c-" + key), config);
+      return true;
+    } catch (e) {
+      showChartMsg(key, "This chart could not be drawn.");
+      return false;
+    }
+  }
+  function chartKeys() { return ["month", "region", "category"]; }
+
+  function renderCharts(fr) {
+    var keys = chartKeys(), s = state.sales;
+    if (typeof Chart === "undefined") {
+      keys.forEach(function (k) { showChartMsg(k, "The chart library could not be loaded. Please check your internet connection and reload the page."); });
+      return;
+    }
+    if (!s.data) {
+      var msg = s.status === "Loading" ? "Loading data\u2026" : "No chart to show because the Sales data could not be loaded.";
+      keys.forEach(function (k) { showChartMsg(k, msg); });
+      return;
+    }
+    if (!s.data.length) {
+      keys.forEach(function (k) { showChartMsg(k, "No orders in the Sales file yet."); });
+      return;
+    }
+    if (!fr.length) {
+      keys.forEach(function (k) { showChartMsg(k, "No orders match these filters."); });
+      return;
+    }
+    var a = analyticsData(fr);
+    if (!a.active) {
+      keys.forEach(function (k) { showChartMsg(k, "No data to chart: the orders matching these filters are all cancelled."); });
+      return;
+    }
+
+    Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+    Chart.defaults.color = "#64748b";
+    var anim = animateNext ? { duration: 700 } : false;
+    var drewAny = false;
+
+    /* 1. Monthly revenue (columns) + gross profit (line) */
+    var months = Object.keys(a.monthRev).sort();
+    if (!months.length) {
+      showChartMsg("month", "No valid order dates found, so monthly figures cannot be shown.");
+    } else {
+      var labels = months.map(function (m) { var p = m.split("-"); return MONTH_NAMES[+p[1] - 1] + " " + p[0]; });
+      var rev = months.map(function (m) { return a.monthRev[m]; });
+      var gp = months.map(function (m) { return a.monthRev[m] - (a.monthCost[m] || 0); });
+      drewAny = drawChart("month", {
+        type: "bar",
+        data: {
+          labels: labels,
+          datasets: [
+            { type: "bar", label: "Revenue", data: rev, backgroundColor: TEAL, borderRadius: 6, order: 2 },
+            { type: "line", label: "Gross Profit", data: gp, borderColor: INDIGO, backgroundColor: INDIGO, borderWidth: 3, tension: 0.3, pointRadius: 3, pointHoverRadius: 5, order: 1 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: anim,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { position: "top" },
+            tooltip: { callbacks: { label: function (c) { return " " + c.dataset.label + ": " + inr(c.parsed.y); } } }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, ticks: { callback: function (v) { return moneyShort(v); } } }
+          }
+        }
+      }) || drewAny;
+    }
+
+    /* 2. Revenue by region (horizontal bars, largest first) */
+    var regions = items(a.region).filter(function (x) { return x.value > 0; }).sort(function (x, y) { return y.value - x.value; });
+    if (!regions.length) {
+      showChartMsg("region", "No revenue by region to show.");
+    } else {
+      drewAny = drawChart("region", {
+        type: "bar",
+        data: {
+          labels: regions.map(function (x) { return x.label; }),
+          datasets: [{ label: "Revenue", data: regions.map(function (x) { return x.value; }), backgroundColor: TEAL, hoverBackgroundColor: INDIGO, borderRadius: 6 }]
+        },
+        options: {
+          indexAxis: "y", responsive: true, maintainAspectRatio: false, animation: anim,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: function (c) { return " Revenue: " + inr(c.parsed.x); } } }
+          },
+          scales: {
+            x: { beginAtZero: true, ticks: { callback: function (v) { return moneyShort(v); } } },
+            y: { grid: { display: false } }
+          }
+        }
+      }) || drewAny;
+    }
+
+    /* 3. Revenue by category (doughnut with legend) */
+    var cats = items(a.cat).filter(function (x) { return x.value > 0; }).sort(function (x, y) { return y.value - x.value; });
+    if (!cats.length) {
+      showChartMsg("category", "No revenue by category to show.");
+    } else {
+      var total = cats.reduce(function (sum, x) { return sum + x.value; }, 0);
+      drewAny = drawChart("category", {
+        type: "doughnut",
+        data: {
+          labels: cats.map(function (x) { return x.label; }),
+          datasets: [{
+            data: cats.map(function (x) { return x.value; }),
+            backgroundColor: cats.map(function (x, i) { return PALETTE[i % PALETTE.length]; }),
+            borderColor: "#ffffff", borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: anim, cutout: "58%",
+          plugins: {
+            legend: { display: true, position: "bottom", labels: { boxWidth: 12, padding: 12 } },
+            tooltip: {
+              callbacks: {
+                label: function (c) {
+                  var pct = total ? (c.parsed / total * 100).toFixed(1) : "0.0";
+                  return " " + c.label + ": " + inr(c.parsed) + " (" + pct + "%)";
+                }
+              }
+            }
+          }
+        }
+      }) || drewAny;
+    }
+
+    if (drewAny) animateNext = false;
+  }
+
+  /* ---------- shared sortable-table helpers ---------- */
+  function sortModels(list, cols, sort) {
+    var col = null;
+    cols.forEach(function (c) { if (c.k === sort.key) col = c; });
+    if (!col) return list;
+    var dir = sort.dir === "asc" ? 1 : -1, k = col.k;
+    return list.slice().sort(function (a, b) {
+      var x = a[k], y = b[k], c;
+      if (col.kind === "text") {
+        var xe = !x || x === "-", ye = !y || y === "-";
+        if (xe && ye) c = 0;
+        else if (xe) return 1;
+        else if (ye) return -1;
+        else c = String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: "base" }) * dir;
+      } else {
+        if (x === null && y === null) c = 0;
+        else if (x === null) return 1;       /* missing values always last */
+        else if (y === null) return -1;
+        else c = (x - y) * dir;
+      }
+      return c || (a.r._row - b.r._row);
+    });
+  }
+  function sortHeader(cols, sort) {
+    return "<thead><tr>" + cols.map(function (c) {
+      var sorted = sort.key === c.k;
+      var arrow = sorted ? (sort.dir === "asc" ? "\u25B2" : "\u25BC") : "\u2195";
+      var aria = sorted ? (sort.dir === "asc" ? "ascending" : "descending") : "none";
+      var right = c.kind === "num" && !c.left;
+      return '<th class="' + (right ? "num " : "") + (sorted ? "sorted" : "") + '" aria-sort="' + aria + '">' +
+        '<button type="button" data-k="' + c.k + '" title="Sort by ' + esc(c.label) + '">' + esc(c.label) + '<span class="arrow">' + arrow + "</span></button></th>";
+    }).join("") + "</tr></thead>";
+  }
+
+  /* ---------- Order Management table ---------- */
+  var ORD_COLS = [
+    { k: "id",   label: "Order ID",          kind: "text" },
+    { k: "od",   label: "Order Date",        kind: "date" },
+    { k: "cust", label: "Customer",          kind: "text" },
+    { k: "city", label: "City",              kind: "text" },
+    { k: "prod", label: "Product",           kind: "text" },
+    { k: "qty",  label: "Quantity",          kind: "num"  },
+    { k: "rev",  label: "Revenue",           kind: "num"  },
+    { k: "pay",  label: "Payment Status",    kind: "text" },
+    { k: "st",   label: "Order Status",      kind: "text" },
+    { k: "ex",   label: "Expected Delivery", kind: "date" },
+    { k: "ac",   label: "Actual Delivery",   kind: "date" }
+  ];
+
+  function fmtDate(d, raw) {
+    if (d) return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    return raw ? raw : "-";
+  }
+
+  /* one display model per sales row, cached on the row (rows are replaced on every refresh) */
+  function ordModel(r) {
+    if (r._m) return r._m;
+    var qty = num(r.Quantity), rev = qty * num(r.Unit_Price);
+    var odD = parseDate(r.Order_Date), exD = parseDate(r.Expected_Delivery_Date), acD = parseDate(r.Actual_Delivery_Date);
+    var m = {
+      r: r,
+      id: r.Order_ID || "-",
+      od: odD ? odD.getTime() : null, odTxt: fmtDate(odD, r.Order_Date),
+      cust: r.Customer_Name, city: r.City, prod: r.Product_Name,
+      qty: qty, qtyTxt: Math.floor(qty) === qty ? indian(qty) : String(qty),
+      rev: rev, revTxt: inr(rev),
+      pay: r.Payment_Status, st: r.Order_Status,
+      ex: exD ? exD.getTime() : null, exTxt: fmtDate(exD, r.Expected_Delivery_Date),
+      ac: acD ? acD.getTime() : null, acTxt: fmtDate(acD, r.Actual_Delivery_Date)
+    };
+    m.search = [m.id, m.odTxt, m.cust, m.city, m.prod, m.qtyTxt, m.revTxt, String(Math.round(rev)), m.pay, m.st, m.exTxt, m.acTxt].join(" ").toLowerCase();
+    r._m = m;
+    return m;
+  }
+
+  function rowFlag(m, todayT) {
+    if (isCancelled(m.st)) return "cancel";
+    if (isDelivered(m.st)) return (m.ex !== null && m.ac !== null && m.ac > m.ex) ? "late" : "";
+    return (m.ex !== null && m.ex < todayT) ? "overdue" : "";
+  }
+  var FLAG_TITLE = { cancel: "Cancelled order", late: "Delivered later than expected", overdue: "Not delivered and the expected delivery date has passed" };
+
+  function renderOrders(fr) {
+    var box = $("ordTable"), cnt = $("ordCount"), btn = $("dlBtn"), s = state.sales;
+    lastShown = [];
+    btn.disabled = true;
+    $("dlMsg").textContent = "";
+
+    if (!s.data) {
+      cnt.textContent = s.status === "Loading" ? "Loading orders\u2026" : "No order data available.";
+      box.innerHTML = friendly(s.status === "Loading" ? "Loading orders\u2026" : "No order data to show", s.status === "Loading" ? "The table will appear as soon as the Sales data has loaded." : "The Sales data could not be loaded. Please use Refresh Data to try again (see the Data Sources section for details).", true);
+      return;
+    }
+    if (!s.data.length) {
+      cnt.textContent = "0 rows";
+      box.innerHTML = friendly("No orders found", "The Sales file is connected but contains no orders yet.", true);
+      return;
+    }
+    if (!fr.length) {
+      cnt.textContent = "0 rows match the current filters";
+      box.innerHTML = friendly("No orders match these filters", "Try widening the dates, choosing All in a dropdown, or pressing Reset Filters.", true);
+      return;
+    }
+
+    var models = fr.map(ordModel);
+    var terms = ordSearch.toLowerCase().split(/\s+/).filter(Boolean);
+    var shown = terms.length ? models.filter(function (m) {
+      for (var i = 0; i < terms.length; i++) if (m.search.indexOf(terms[i]) === -1) return false;
+      return true;
+    }) : models;
+    shown = sortModels(shown, ORD_COLS, ordSort);
+    lastShown = shown;
+
+    cnt.textContent = terms.length
+      ? count(shown.length) + " of " + count(models.length) + (models.length === 1 ? " row matches" : " rows match") + " the filters and search"
+      : count(shown.length) + (shown.length === 1 ? " row matches" : " rows match") + " the current filters";
+
+    if (!shown.length) {
+      box.innerHTML = friendly("No rows match your search", "Try a different word, or clear the search box.", true);
+      return;
+    }
+    btn.disabled = false;
+
+    var t = new Date(), todayT = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+    var body = shown.map(function (m) {
+      var flag = rowFlag(m, todayT);
+      return "<tr" + (flag ? ' class="row-' + flag + '" title="' + esc(FLAG_TITLE[flag]) + '"' : "") + ">" +
+        "<td>" + esc(m.id) + "</td><td>" + esc(m.odTxt) + "</td><td>" + esc(m.cust) + "</td><td>" + esc(m.city) + "</td><td>" + esc(m.prod) + "</td>" +
+        '<td class="num">' + esc(m.qtyTxt) + '</td><td class="num">' + esc(m.revTxt) + "</td>" +
+        '<td><span class="chip ' + chipClass(m.pay) + '">' + esc(m.pay || "-") + "</span></td>" +
+        '<td><span class="chip ' + chipClass(m.st) + '">' + esc(m.st || "-") + "</span></td>" +
+        "<td>" + esc(m.exTxt) + "</td><td>" + esc(m.acTxt) + "</td></tr>";
+    }).join("");
+    box.innerHTML = '<div class="otw"><table class="otable">' + sortHeader(ORD_COLS, ordSort) + "<tbody>" + body + "</tbody></table></div>";
+  }
+
+  /* CSV download of exactly the rows currently shown (filters + search + sort order) */
+  function csvCell(v, isText) {
+    var s = String(v == null ? "" : v);
+    if (isText && /^[=+\-@\t\r]/.test(s)) s = "'" + s;   /* stop spreadsheet formula injection */
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function downloadCsv() {
+    var msg = $("dlMsg");
+    msg.textContent = "";
+    if (!lastShown.length) { msg.textContent = "There are no rows to download."; return; }
+    try {
+      var lines = [ORD_COLS.map(function (c) { return csvCell(c.label, false); }).join(",")];
+      lastShown.forEach(function (m) {
+        var r = m.r;
+        lines.push([
+          csvCell(r.Order_ID, true), csvCell(r.Order_Date, true), csvCell(r.Customer_Name, true), csvCell(r.City, true), csvCell(r.Product_Name, true),
+          csvCell(r.Quantity, false), csvCell(Math.round(m.rev * 100) / 100, false),
+          csvCell(r.Payment_Status, true), csvCell(r.Order_Status, true),
+          csvCell(r.Expected_Delivery_Date, true), csvCell(r.Actual_Delivery_Date, true)
+        ].join(","));
+      });
+      var blob = new Blob(["\uFEFF" + lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
+      var d = new Date();
+      var name = "mediroute-filtered-sales-" + d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2) + ".csv";
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    } catch (e) {
+      msg.textContent = "The download could not be started: " + (e && e.message ? e.message : e);
+    }
+  }
+
+  /* ---------- Inventory Monitoring ---------- */
+  var INV_COLS = [
+    { k: "pid",     label: "Product ID",     kind: "text" },
+    { k: "name",    label: "Product",        kind: "text" },
+    { k: "cat",     label: "Category",       kind: "text" },
+    { k: "sup",     label: "Supplier",       kind: "text" },
+    { k: "stock",   label: "Stock On Hand",  kind: "num"  },
+    { k: "reorder", label: "Reorder Level",  kind: "num"  },
+    { k: "cost",    label: "Unit Cost",      kind: "num"  },
+    { k: "wh",      label: "Warehouse City", kind: "text" },
+    { k: "sev",     label: "Status",         kind: "num", left: true }
+  ];
+  var INV_CAP = 500;
+
+  function renderInvMon() {
+    var s = state.inventory, kp = $("invmKpis"), al = $("invmAlerts"), cnt = $("invmCount"), tb = $("invTable"), note = $("invmNote");
+
+    if (!s.data) {
+      var loading = s.status === "Loading";
+      note.textContent = "";
+      kp.innerHTML = friendly(loading ? "Loading inventory\u2026" : "No inventory data to show", loading ? "This section will appear as soon as the Inventory data has loaded." : "The Inventory data could not be loaded. Please use Refresh Data to try again (see the Data Sources section for details).");
+      al.innerHTML = '<p class="empty">' + (loading ? "Loading data\u2026" : "No data available (source error).") + "</p>";
+      tb.innerHTML = "";
+      cnt.textContent = loading ? "Loading inventory\u2026" : "No inventory data available.";
+      return;
+    }
+
+    var rows = filteredInventory();
+    var st = invStats(rows);
+
+    var parts = [];
+    if (filters.product !== "") parts.push("Product: " + filters.product);
+    if (filters.category !== "") parts.push("Category: " + filters.category);
+    var nt = parts.length
+      ? "Filtered by " + parts.join(", ") + ". "
+      : "No Product or Category filter is applied, so all products are shown. ";
+    nt += "Other filters do not affect this section. Each inventory row is treated as one product; low stock means Stock On Hand is below Reorder Level.";
+    if (st.unknown) nt += " " + plural(st.unknown, "product has", "products have") + " no stock or reorder figure and cannot be checked.";
+    note.textContent = nt;
+
+    var h = "";
+    if (!s.data.length) {
+      h += friendly("No products found", "The Inventory file is connected but contains no products yet.", true);
+    } else if (!rows.length) {
+      h += friendly("No products match these filters", "No inventory matches the Product and Category filters. Choose All in those dropdowns or press Reset Filters.", true);
+    }
+    h += kpi("Low Stock Products", count(st.low.length), "Stock below reorder level", null, st.low.length ? "red" : "");
+    h += kpi("Out of Stock", count(st.out), "Low-stock products with zero units", null, st.out ? "red" : "");
+    h += kpi("Products in View", count(st.ms.length), "of " + count(s.data.length) + " in the inventory file");
+    kp.innerHTML = h;
+
+    /* alert list */
+    if (!st.ms.length) {
+      al.innerHTML = '<p class="empty">No products to check for this selection.</p>';
+    } else if (!st.low.length) {
+      al.innerHTML = '<div class="alert-ok">No products are below their reorder level.</div>';
+    } else {
+      var top = st.low.slice(0, 10);
+      al.innerHTML = '<div class="alert-list">' + top.map(function (m, i) {
+        return '<div class="alert-item"><div><span class="ai-rank">' + (i + 1) + '</span><span class="ai-name">' + esc(m.name || m.pid || "Unnamed product") + '</span>' +
+          '<span class="ai-sub">' + esc([m.pid, m.wh, m.sup].filter(Boolean).join(" \u00B7 ")) + "</span></div>" +
+          '<div class="ai-nums"><span class="chip bad">' + (m.out ? "Out of stock" : "Stock " + esc(m.stockTxt)) + " / Reorder " + esc(m.reorderTxt) + '</span><span class="ai-short">Short by ' + esc(fmtNum(m.gap)) + "</span></div></div>";
+      }).join("") + "</div>" + (st.low.length > top.length ? '<p class="tbl-note">Showing the 10 most urgent of ' + count(st.low.length) + " low-stock products.</p>" : "");
+    }
+
+    /* searchable, sortable table */
+    if (!s.data.length || !st.ms.length) {
+      cnt.textContent = "0 products";
+      tb.innerHTML = friendly(s.data.length ? "No products match these filters" : "No products found", s.data.length ? "Choose All in the Product and Category dropdowns or press Reset Filters." : "The Inventory file contains no products yet.", true);
+      return;
+    }
+    var terms = invSearch.toLowerCase().split(/\s+/).filter(Boolean);
+    var shown = terms.length ? st.ms.filter(function (m) {
+      for (var i = 0; i < terms.length; i++) if (m.search.indexOf(terms[i]) === -1) return false;
+      return true;
+    }) : st.ms;
+    shown = sortModels(shown, INV_COLS, invSort);
+    cnt.textContent = terms.length
+      ? count(shown.length) + " of " + count(st.ms.length) + (st.ms.length === 1 ? " product matches" : " products match") + " the filters and search"
+      : count(shown.length) + (shown.length === 1 ? " product" : " products");
+    if (!shown.length) {
+      tb.innerHTML = friendly("No products match your search", "Try a different word, or clear the search box.", true);
+      return;
+    }
+    var body = shown.slice(0, INV_CAP).map(function (m) {
+      var cls = m.low ? "bad" : (m.known ? "good" : "warn");
+      return "<tr" + (m.low ? ' class="row-low" title="Below reorder level"' : "") + ">" +
+        "<td>" + esc(m.pid || "-") + "</td><td>" + esc(m.name || "-") + "</td><td>" + esc(m.cat || "-") + "</td><td>" + esc(m.sup || "-") + "</td>" +
+        '<td class="num">' + esc(m.stockTxt) + '</td><td class="num">' + esc(m.reorderTxt) + '</td><td class="num">' + esc(m.costTxt) + "</td>" +
+        "<td>" + esc(m.wh || "-") + '</td><td><span class="chip ' + cls + '">' + esc(m.status) + "</span></td></tr>";
+    }).join("");
+    tb.innerHTML = '<div class="otw"><table class="otable itable">' + sortHeader(INV_COLS, invSort) + "<tbody>" + body + "</tbody></table></div>" +
+      (shown.length > INV_CAP ? '<p class="tbl-note">Showing the first ' + count(INV_CAP) + " of " + count(shown.length) + " rows. Use the search box to narrow the list.</p>" : "");
+  }
+
+  /* ---------- Management Insights (every number is calculated from the data) ---------- */
+  function agg(o, name, rev, cost) {
+    name = String(name || "").trim();
+    if (!name) return;
+    var e = o[name] || (o[name] = { name: name, rev: 0, cost: 0 });
+    e.rev += rev; e.cost += cost;
+  }
+  function valuesOf(o) { return Object.keys(o).map(function (k) { return o[k]; }); }
+  function joinList(a) {
+    if (a.length <= 1) return a.join("");
+    return a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+  }
+
+  function buildInsights(fr) {
+    var out = [];
+    var all = state.sales.data;
+    var noSales = null;
+    var active = [];
+    if (!all) noSales = "The Sales data is not available, so this cannot be calculated.";
+    else if (!all.length) noSales = "The Sales file has no orders yet.";
+    else if (!fr.length) noSales = "No orders match the current filters, so there is nothing to analyse.";
+    else {
+      active = fr.filter(function (r) { return !isCancelled(r.Order_Status); });
+      if (!active.length) noSales = "Every order in this selection is cancelled, so there are no figures to analyse.";
+    }
+
+    var rev = 0, cost = 0, reg = {}, prod = {}, cust = {}, pend = 0, pendIds = {}, dl = {}, cmp = {}, late = {};
+    if (!noSales) {
+      active.forEach(function (r) {
+        var id = oid(r), q = num(r.Quantity), a = q * num(r.Unit_Price), c = q * num(r.Unit_Cost);
+        rev += a; cost += c;
+        agg(reg, r.Region, a, c);
+        agg(prod, r.Product_Name, a, c);
+        if (isPending(r.Payment_Status)) { pend += a; pendIds[id] = 1; agg(cust, r.Customer_Name, a, 0); }
+        if (isDelivered(r.Order_Status)) {
+          dl[id] = 1;
+          var ex = parseDate(r.Expected_Delivery_Date), ac = parseDate(r.Actual_Delivery_Date);
+          if (ex && ac) { cmp[id] = 1; if (ac.getTime() > ex.getTime()) late[id] = 1; }
+        }
+      });
+    }
+    var noRev = !noSales && rev <= 0 ? "Revenue in this selection is zero, so shares and margins cannot be calculated." : null;
+    var overall = rev > 0 ? (rev - cost) / rev * 100 : 0;
+    function margin(e) { return (e.rev - e.cost) / e.rev * 100; }
+
+    /* 1. top region */
+    (function () {
+      var t = "Top region", why = noSales || noRev;
+      if (why) { out.push({ title: t, ok: false, text: why }); return; }
+      var regs = valuesOf(reg).filter(function (e) { return e.rev > 0; }).sort(function (a, b) { return b.rev - a.rev; });
+      if (!regs.length) { out.push({ title: t, ok: false, text: "The orders in this selection have no region information." }); return; }
+      var top = regs[0];
+      var txt = top.name + " is the top region with " + inr(top.rev) + " in revenue, which is " + pct1(top.rev / rev * 100) + " of the " + inr(rev) + " total.";
+      txt += regs.length === 1 ? " It is the only region in this selection." : " The next region is " + regs[1].name + " at " + pct1(regs[1].rev / rev * 100) + ".";
+      out.push({ title: t, ok: true, text: txt });
+    })();
+
+    /* 2 and 3. products */
+    var prods = noSales || noRev ? [] : valuesOf(prod).filter(function (e) { return e.rev > 0; }).sort(function (a, b) { return b.rev - a.rev; });
+    (function () {
+      var t = "Top product and its margin", why = noSales || noRev;
+      if (why) { out.push({ title: t, ok: false, text: why }); return; }
+      if (!prods.length) { out.push({ title: t, ok: false, text: "The orders in this selection have no product information." }); return; }
+      var top = prods[0];
+      out.push({ title: t, ok: true, text: top.name + " is the biggest seller by revenue, at " + inr(top.rev) + " (" + pct1(top.rev / rev * 100) + " of the total). Its gross margin is " + pct1(margin(top)) + ", against " + pct1(overall) + " across all products." });
+    })();
+    (function () {
+      var t = "Lowest-margin product", why = noSales || noRev;
+      if (why) { out.push({ title: t, ok: false, text: why }); return; }
+      if (prods.length < 2) { out.push({ title: t, ok: false, text: prods.length ? "Only one product has sales in this selection, so there is nothing to compare it with." : "The orders in this selection have no product information." }); return; }
+      var sorted = prods.slice().sort(function (a, b) { return margin(a) - margin(b) || b.rev - a.rev; });
+      var lo = sorted[0], m = margin(lo), diff = overall - m;
+      var txt = lo.name + " has the thinnest gross margin at " + pct1(m) + " on " + inr(lo.rev) + " of revenue.";
+      if (diff >= 0.05) txt += " That is " + diff.toFixed(1) + " percentage points below the overall margin of " + pct1(overall) + ".";
+      out.push({ title: t, ok: true, text: txt });
+    })();
+
+    /* 4. pending payments */
+    (function () {
+      var t = "Pending payments";
+      if (noSales) { out.push({ title: t, ok: false, text: noSales }); return; }
+      if (pend <= 0) { out.push({ title: t, ok: true, text: "There are no pending or partially paid orders in this selection." }); return; }
+      var n = Object.keys(pendIds).length;
+      var txt = inr(pend) + " is still waiting to be paid across " + plural(n, "order", "orders") + (rev > 0 ? ", which is " + pct1(pend / rev * 100) + " of revenue" : "") + ".";
+      var cs = valuesOf(cust).sort(function (a, b) { return b.rev - a.rev; }).slice(0, 3);
+      if (cs.length) {
+        var list = cs.map(function (c) { return c.name + " (" + inr(c.rev) + ")"; });
+        txt += cs.length === 1 ? " The customer owing the most is " + list[0] + "." : " The customers owing the most are " + joinList(list) + ".";
+      }
+      out.push({ title: t, ok: true, text: txt });
+    })();
+
+    /* 5. late deliveries */
+    (function () {
+      var t = "Late deliveries";
+      if (noSales) { out.push({ title: t, ok: false, text: noSales }); return; }
+      var nd = Object.keys(dl).length, nc = Object.keys(cmp).length, nl = Object.keys(late).length;
+      if (!nd) { out.push({ title: t, ok: false, text: "There are no delivered orders in this selection." }); return; }
+      if (!nc) { out.push({ title: t, ok: false, text: plural(nd, "delivered order has", "delivered orders have") + " no usable expected and actual delivery dates, so lateness cannot be measured." }); return; }
+      var txt = plural(nl, "of the", "of the").replace(/^\d[\d,]*/, count(nl)) + " " + count(nc) + " delivered orders (" + pct1(nl / nc * 100) + ") arrived after the expected delivery date.";
+      if (nd > nc) txt += " " + plural(nd - nc, "delivered order", "delivered orders") + " without both dates " + (nd - nc === 1 ? "was" : "were") + " left out.";
+      out.push({ title: t, ok: true, text: txt });
+    })();
+
+    /* 6. stock below reorder level (inventory filtered by Product and Category) */
+    (function () {
+      var t = "Stock below reorder level";
+      if (!state.inventory.data) { out.push({ title: t, ok: false, text: "The Inventory data is not available, so this cannot be calculated." }); return; }
+      var rows = filteredInventory();
+      if (!rows.length) { out.push({ title: t, ok: false, text: state.inventory.data.length ? "No inventory matches the Product and Category filters." : "The Inventory file has no products yet." }); return; }
+      var st = invStats(rows);
+      if (!st.known) { out.push({ title: t, ok: false, text: "None of these products has both a stock figure and a reorder level, so they cannot be checked." }); return; }
+      if (!st.low.length) { out.push({ title: t, ok: true, text: "None of the " + plural(st.known, "product", "products") + " checked is below its reorder level." }); return; }
+      var m = st.low[0];
+      var txt = count(st.low.length) + " of " + plural(st.known, "product", "products") + " checked " + (st.low.length === 1 ? "is" : "are") + " below the reorder level" + (st.out ? ", and " + count(st.out) + " " + (st.out === 1 ? "is" : "are") + " out of stock" : "") + ".";
+      txt += " The most urgent is " + (m.name || m.pid || "an unnamed product") + (m.wh ? " in " + m.wh : "") + ", with " + m.stockTxt + " in stock against a reorder level of " + m.reorderTxt + ".";
+      out.push({ title: t, ok: true, text: txt });
+    })();
+
+    return out;
+  }
+
+  function renderInsights(fr) {
+    var list = buildInsights(fr);
+    $("insights").innerHTML = list.map(function (x, i) {
+      return '<div class="card insight' + (x.ok ? "" : " muted") + '"><div class="ih"><span class="in">' + (i + 1) + "</span><h4>" + esc(x.title) + "</h4></div><p>" +
+        (x.ok ? "" : "Not enough data to say. ") + esc(x.text) + "</p></div>";
+    }).join("");
+    var note = $("insNote");
+    if (state.sales.data) {
+      note.textContent = "Written automatically from " + plural(orderCountOf(fr), "order", "orders") + " matching the filters above. Cancelled orders are left out of revenue, margins and payments. The stock insight uses the inventory shown in Inventory Monitoring.";
+    } else {
+      note.textContent = "";
+    }
+  }
+
+  /* ---------- rendering ---------- */
+  function placeholder(key) {
+    var s = state[key];
+    return '<p class="empty">' + (s.status === "Loading" ? "Loading data\u2026" : "No data available (source error).") + "</p>";
+  }
+  function hbars(list, fmt, limit) {
+    list = list.filter(function (x) { return x.value > 0; }).sort(function (a, b) { return b.value - a.value; });
+    if (limit) list = list.slice(0, limit);
+    if (!list.length) return '<p class="empty">No data to show.</p>';
+    var max = list[0].value;
+    return list.map(function (x) {
+      return '<div class="hb"><span class="hl" title="' + esc(x.label) + '">' + esc(x.label) + '</span>' +
+        '<div class="ht"><div class="hf" style="width:' + Math.max(2, x.value / max * 100).toFixed(1) + '%"></div></div>' +
+        '<span class="hv">' + fmt(x.value) + "</span></div>";
+    }).join("");
+  }
+  function kpi(label, value, sub, title, cls) {
+    return '<div class="card kpi' + (cls ? " " + cls : "") + '"><div class="label">' + esc(label) + '</div><div class="value"' + (title ? ' title="' + esc(title) + '"' : "") + ">" + value + '</div><div class="sub">' + (sub || "&nbsp;") + "</div></div>";
+  }
+  function friendly(title, text, compact) {
+    return '<div class="friendly' + (compact ? " compact" : "") + '"><strong>' + esc(title) + "</strong>" + esc(text) + "</div>";
+  }
+
+  function renderStatus() {
+    KEYS.forEach(function (k) {
+      var b = $("b-" + k);
+      b.textContent = state[k].status;
+      b.className = "badge " + state[k].status.toLowerCase();
+    });
+    $("lastFull").textContent = state.lastFull ? stamp(state.lastFull) : "Not yet";
+    $("salesLastOk").textContent = stamp(state.sales.lastOk);
+    $("inventoryLastOk").textContent = stamp(state.inventory.lastOk);
+    var failed = KEYS.filter(function (k) { return state[k].status === "Error"; });
+    var w = $("warning");
+    if (failed.length) {
+      var names = failed.map(function (k) { return SOURCES[k].label; }).join(" and ");
+      var parts = failed.map(function (k) {
+        return state[k].data ? SOURCES[k].label + " data shown is from " + stamp(state[k].lastOk) : SOURCES[k].label + " has no data loaded";
+      });
+      w.textContent = "\u26A0 Could not refresh " + names + ". " + parts.join("; ") + ". Check your internet connection, confirm the Google Sheet is still published to the web, and make sure the saved CSV link is correct. Source status is Error; the last successfully loaded data is kept on screen where available.";
+      w.className = "warning show";
+    } else {
+      w.className = "warning";
+    }
+  }
+
+  function renderSourceCards() {
+    $("srcCards").innerHTML = KEYS.map(function (k) {
+      var s = state[k];
+      var h = '<div class="card"><h4>' + SOURCES[k].label + ' CSV <span class="badge ' + s.status.toLowerCase() + '">' + s.status + "</span></h4>";
+      h += '<div class="meta"><span>Data rows</span><strong>' + (s.data ? count(s.count) : "-") + "</strong>";
+      h += "<span>Last success</span><strong>" + stamp(s.lastOk) + "</strong></div>";
+      h += '<div class="meta"><span>Columns</span><span></span></div><div class="cols">';
+      h += s.header.length ? s.header.map(function (c) { return '<span class="col-chip">' + esc(c) + "</span>"; }).join("") : '<span class="empty">-</span>';
+      h += "</div>";
+      if (s.status === "Error") {
+        h += '<div class="err">Error: ' + esc(s.error) + "</div>";
+        if (s.data) h += '<div class="stale">Showing last good data from ' + stamp(s.lastOk) + ".</div>";
+      }
+      return h + "</div>";
+    }).join("");
+  }
+
+  function renderExecutive(em, fr) {
+    var box = $("kpis"), note = $("execNote"), s = state.sales;
+    if (!s.data) {
+      note.textContent = "";
+      if (s.status === "Loading") {
+        box.innerHTML = friendly("Loading your numbers\u2026", "The Executive Overview will appear as soon as the Sales data has loaded.");
+      } else {
+        box.innerHTML = friendly("No sales data to show yet", "The Sales data could not be loaded, so the figures cannot be calculated. Please use Refresh Data to try again (see the Data Sources section for details).");
+      }
+      return;
+    }
+    if (!s.data.length) {
+      note.textContent = "";
+      box.innerHTML = friendly("No orders found", "The Sales file is connected but contains no orders yet, so there is nothing to calculate.");
+      return;
+    }
+    if (!em) em = execMetrics([]);
+    note.textContent = "All figures are calculated from the Sales data (as of " + stamp(s.lastOk) + "). Cancelled orders are excluded." + (activeFilterCount() ? " Filters are applied." : "");
+    var h = "";
+    if (!fr.length) {
+      h += friendly("No orders match these filters", "Try widening the dates, choosing All in a dropdown, or pressing Reset Filters. The cards below show zero for this selection.", true);
+    } else if (!em.orderCount) {
+      h += friendly("No active orders in this selection", "Every order matching these filters is cancelled, so the cards below show zero.", true);
+    }
+    h += kpi("Total Revenue", inr(em.revenue), "Quantity \u00D7 Unit Price, " + plural(em.orderCount, "order", "orders"));
+    h += kpi("Gross Profit", inr(em.grossProfit), "Revenue \u2212 Cost (" + inr(em.cost) + " cost)");
+    h += kpi("Gross Profit Margin", em.margin == null ? "0.0%" : em.margin.toFixed(1) + "%", em.margin == null ? "No revenue in this selection" : "Gross Profit \u00F7 Revenue");
+    h += kpi("Number of Orders", indian(em.orderCount), plural(em.cancelledCount, "cancelled order", "cancelled orders") + " excluded");
+    h += kpi("Pending Payments", inr(em.pendingValue), "Full value of " + plural(em.pendingCount, "order", "orders") + " Pending or Partially Paid", null, em.pendingCount ? "alert" : "");
+    h += kpi("Delayed Delivered Orders", indian(em.delayedCount), "of " + plural(em.deliveredCount, "delivered order", "delivered orders") + (em.deliveredCount ? " (" + (em.delayedCount / em.deliveredCount * 100).toFixed(1) + "%)" : ""), null, em.delayedCount ? "alert" : "");
+    box.innerHTML = h;
+  }
+
+  function renderSales(sa, fr) {
+    var ids = ["trend", "region", "category", "products", "reps", "states", "ctypes", "ostatus", "pstatus", "latest"];
+    if (!sa) { ids.forEach(function (i) { $(i).innerHTML = placeholder("sales"); }); return; }
+    if (!fr.length) {
+      var t = state.sales.data && state.sales.data.length ? "No orders match these filters." : "No orders in the Sales file yet.";
+      ids.forEach(function (i) { $(i).innerHTML = '<p class="empty">' + t + "</p>"; });
+      return;
+    }
+    var months = Object.keys(sa.month).sort().slice(-12);
+    if (months.length) {
+      var max = Math.max.apply(null, months.map(function (m) { return sa.month[m]; }));
+      $("trend").innerHTML = '<div class="vbars">' + months.map(function (m) {
+        var v = sa.month[m], p = m.split("-");
+        return '<div class="vb" title="' + MONTH_NAMES[+p[1] - 1] + " " + p[0] + ": " + moneyFull(v) + '"><span class="vv">' + moneyShort(v) + '</span><div class="bw"><div class="vbar" style="height:' + Math.max(1, v / max * 100).toFixed(1) + '%"></div></div><span class="vl">' + MONTH_NAMES[+p[1] - 1] + " " + p[0].slice(2) + "</span></div>";
+      }).join("") + "</div>";
+    } else {
+      $("trend").innerHTML = '<p class="empty">No valid order dates found.</p>';
+    }
+    $("region").innerHTML = hbars(items(sa.region), money);
+    $("category").innerHTML = hbars(items(sa.cat), money, 10);
+    $("products").innerHTML = hbars(items(sa.prod), money, 8);
+    $("reps").innerHTML = hbars(items(sa.rep), money, 8);
+    $("states").innerHTML = hbars(items(sa.st), money, 8);
+    $("ctypes").innerHTML = hbars(items(sa.ctype), money);
+    $("ostatus").innerHTML = hbars(items(sa.ostatus), count);
+    $("pstatus").innerHTML = hbars(items(sa.pstatus), count);
+
+    if (!sa.latest.length) { $("latest").innerHTML = '<p class="empty">No orders to show.</p>'; return; }
+    var rows = sa.latest.slice(0, 8).map(function (o) {
+      return "<tr><td>" + esc(o.id) + "</td><td>" + (o.date ? o.date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "-") + "</td><td>" + esc(o.cust) + "</td><td>" + esc(o.prod) + '</td><td class="num">' + moneyFull(o.amt) + '</td><td><span class="chip ' + chipClass(o.os) + '">' + esc(o.os) + '</span></td><td><span class="chip ' + chipClass(o.ps) + '">' + esc(o.ps) + "</span></td></tr>";
+    }).join("");
+    $("latest").innerHTML = '<div class="tw"><table><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Product</th><th class="num">Amount</th><th>Order status</th><th>Payment</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
+  }
+
+  function renderInventory(ia) {
+    if (!ia) {
+      ["invkpis", "warehouse"].forEach(function (i) { $(i).innerHTML = placeholder("inventory"); });
+      return;
+    }
+    $("invkpis").innerHTML =
+      kpi("Products (SKUs)", count(state.inventory.count), "In inventory file") +
+      kpi("Units on hand", count(ia.units), "All warehouses") +
+      kpi("Stock value", money(ia.value), "At unit cost") +
+      kpi("Low-stock items", count(ia.low), "Stock below reorder level") +
+      kpi("Out of stock", count(ia.out), "Zero units on hand");
+    $("warehouse").innerHTML = hbars(items(ia.wh), money);
+  }
+
+  function renderAll() {
+    var fr = filteredRows();
+    lastFr = fr;
+    var em = null, sa = null, ia = null;
+    try { if (state.sales.data) em = execMetrics(fr); } catch (e) { em = null; }
+    try { if (state.sales.data) sa = analyseSales(fr); } catch (e) { sa = null; }
+    try { if (state.inventory.data) ia = analyseInv(state.inventory.data); } catch (e) { ia = null; }
+    renderStatus();
+    try { buildFilterOptions(); } catch (e) {}
+    renderFilterStatus(fr);
+    renderExecutive(em, fr);
+    try { renderInsights(fr); } catch (e) {
+      $("insights").innerHTML = friendly("The insights could not be written", "Please try Refresh Data.", true);
+    }
+    try { renderCharts(fr); } catch (e) {
+      chartKeys().forEach(function (k) { showChartMsg(k, "This chart could not be drawn."); });
+    }
+    renderSales(sa, fr);
+    try { renderOrders(fr); } catch (e) {
+      $("ordTable").innerHTML = friendly("The order table could not be drawn", "Please try Refresh Data.", true);
+    }
+    try { renderInvMon(); } catch (e) {
+      $("invmKpis").innerHTML = friendly("Inventory monitoring could not be drawn", "Please try Refresh Data.", true);
+    }
+    renderInventory(ia);
+    renderSourceCards();
+  }
+
+  /* ---------- data-source settings, testing and CSV backups ---------- */
+  function settingsMessage(key, message, bad) {
+    var el = $(key + "SettingsMsg");
+    if (el) { el.textContent = message; el.style.color = bad ? "var(--bad)" : "var(--good)"; }
+  }
+  function explainFetchError(e) {
+    var detail = e && e.message ? e.message : String(e || "Unknown error");
+    return detail + ". Likely causes: no internet connection, the Google Sheet is no longer published to the web, or the CSV link is incorrect.";
+  }
+  function testSource(key) {
+    var input = $(key + "Url"), url = (input.value || "").trim();
+    if (!url) { settingsMessage(key, "Enter a CSV link first.", true); return; }
+    settingsMessage(key, "Testing CSV link…", false);
+    fetchText(url).then(function (raw) {
+      var parsed = toObjects(parseCSV(raw), SOURCES[key].cols);
+      settingsMessage(key, "Test successful: " + count(parsed.count) + " data rows and all required columns were found. Press Save to use this link.", false);
+    }).catch(function (e) {
+      state[key].status = "Error"; state[key].error = explainFetchError(e);
+      renderAll();
+      settingsMessage(key, "Test failed. " + explainFetchError(e), true);
+    });
+  }
+  function saveSource(key) {
+    var url = ($(key + "Url").value || "").trim();
+    if (!url) { settingsMessage(key, "Enter a CSV link first.", true); return; }
+    SOURCES[key].url = url;
+    try { localStorage.setItem("mediroute_url_" + key, url); } catch (e) {}
+    settingsMessage(key, "Link saved. Testing and loading the new source…", false);
+    loadOne(key).then(function (ok) {
+      renderAll();
+      settingsMessage(key, ok ? "Saved and connected. " + count(state[key].count) + " rows loaded." : "Saved, but the fetch failed. " + explainFetchError(state[key].error), !ok);
+    });
+  }
+  function uploadSource(key, file) {
+    if (!file) return;
+    settingsMessage(key, "Reading CSV backup…", false);
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var parsed = toObjects(parseCSV(String(reader.result || "")), SOURCES[key].cols);
+        state[key].data = parsed.data; state[key].header = parsed.header; state[key].count = parsed.count;
+        state[key].status = "Connected"; state[key].error = null; state[key].lastOk = new Date();
+        try { localStorage.setItem("mediroute_cache_" + key, JSON.stringify({data:state[key].data,header:state[key].header,count:state[key].count,lastOk:state[key].lastOk.toISOString()})); } catch (e) {}
+        renderAll();
+        settingsMessage(key, "CSV backup loaded successfully: " + count(parsed.count) + " rows.", false);
+      } catch (e) {
+        state[key].status = "Error"; state[key].error = explainFetchError(e); renderAll();
+        settingsMessage(key, "CSV upload failed: " + e.message, true);
+      }
+    };
+    reader.onerror = function () { state[key].status = "Error"; state[key].error = "The selected CSV file could not be read."; renderAll(); settingsMessage(key, state[key].error, true); };
+    reader.readAsText(file);
+  }
+  $("settingsBtn").addEventListener("click", function () {
+    var panel = $("settingsPanel"), open = !panel.classList.contains("open");
+    panel.classList.toggle("open", open); panel.setAttribute("aria-hidden", String(!open));
+    $("settingsBtn").setAttribute("aria-expanded", String(open));
+    if (open) KEYS.forEach(function (k) { $(k + "Url").value = SOURCES[k].url; });
+  });
+  $("closeSettingsBtn").addEventListener("click", function () { $("settingsPanel").classList.remove("open"); $("settingsPanel").setAttribute("aria-hidden", "true"); $("settingsBtn").setAttribute("aria-expanded", "false"); });
+  KEYS.forEach(function (k) {
+    $(k + "Save").addEventListener("click", function () { saveSource(k); });
+    $(k + "Test").addEventListener("click", function () { testSource(k); });
+    $(k + "Upload").addEventListener("change", function () { uploadSource(k, this.files && this.files[0]); this.value = ""; });
+  });
+
+  /* ---------- navigation (mobile menu + active link) ---------- */
+  function closeMenu() { $("sidebar").classList.remove("open"); $("overlay").classList.remove("show"); }
+  $("menuBtn").addEventListener("click", function () {
+    $("sidebar").classList.add("open"); $("overlay").classList.add("show");
+  });
+  $("overlay").addEventListener("click", closeMenu);
+  $("nav").addEventListener("click", function (e) {
+    var a = e.target.closest("a");
+    if (!a) return;
+    Array.prototype.forEach.call($("nav").querySelectorAll("a"), function (x) { x.classList.remove("active"); });
+    a.classList.add("active");
+    closeMenu();
+  });
+  $("refreshBtn").addEventListener("click", refresh);
+
+  /* ---------- Order Management events ---------- */
+  $("ordSearch").addEventListener("input", function () {
+    ordSearch = this.value || "";
+    renderOrders(lastFr);
+  });
+  $("ordTable").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-k]");
+    if (!b) return;
+    var k = b.getAttribute("data-k");
+    if (ordSort.key === k) ordSort.dir = ordSort.dir === "asc" ? "desc" : "asc";
+    else ordSort = { key: k, dir: "asc" };
+    renderOrders(lastFr);
+  });
+  $("dlBtn").addEventListener("click", downloadCsv);
+
+  /* ---------- Inventory Monitoring events ---------- */
+  $("invSearch").addEventListener("input", function () {
+    invSearch = this.value || "";
+    renderInvMon();
+  });
+  $("invTable").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-k]");
+    if (!b) return;
+    var k = b.getAttribute("data-k");
+    if (invSort.key === k) invSort.dir = invSort.dir === "asc" ? "desc" : "asc";
+    else invSort = { key: k, dir: "asc" };
+    renderInvMon();
+  });
+
+  /* ---------- start ---------- */
+  buildFilterControls();
+  renderAll();
+  refresh();
+  setInterval(refresh, 60000);
+})();
+</script>
+</body>
+</html><script async src="/.netlify/scripts/hud?variant=owner-private" data-nf-variant="owner-private" data-netlify-site-id="8f26fb7d-2d00-4b80-9885-712ec4790d00" data-app-host="app.netlify.com"></script>
